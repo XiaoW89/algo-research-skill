@@ -34,7 +34,25 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 - **种子处理**：第一轮给出的种子先按三级核实（内容核实/元数据核实/未核实）、提词，再做术语扩展；补充里的种子在补充返回后核实。方向相符且核实通过（内容核实/元数据核实）的种子发 T-ID；未核实或非 CV/与方向不符的不进台账，只在头部备注；台账来源标 `用户种子`，按 DOI/arXiv ID/标题去重；种子已被综述覆盖时不再重复建行。
 - **术语扩展与确认**（必选，任何深度档都要做）：① 执行者根据用户输入列出 2–4 个核心英文术语；② 快速搜索 1 篇最新综述（限近 2–3 年），从 intro/related work 提取同义词、子方向、相关任务；③ 合并"核心术语 + 综述提取词 + 种子提取词 + 通用基线关键词"成检索词表；④ 用 AskUserQuestion 让用户确认或补充关键词（题干放完整词表，选项"全部确认 / 增删（输入框）/ 重新生成"），不可跳过——即使用户说"随便看看"，也要确认关键词以避免跑偏
 - **收尾补充**：关键词确认返回后单独发起一次 AskUserQuestion；题干"还有什么补充？硬约束（许可/CPU/时延/数据）请明确写出；有请直接在输入框写，没有请选'暂无补充'"；选项"暂无补充 / 跳过，开始检索"；与默认假设冲突时以用户补充为准并更新头部假设。
-- 在输出根目录建档：默认 `~/algo-reports/`，可用参数 `--out-root <path>` 覆盖（任务显式路径 > 参数 > 默认）；slug 用英文术语 kebab-case，用户原始叫法记在报告头部
+- **环境预检（建档前，必做）**：按下列顺序选输出根，取第一个"可写且所在分区可用 ≥100MB"的候选：1. 任务显式路径；2. `--out-root <path>`；3. `~/algo-reports/`；4. `/home/$USER/algo-reports`；5. `/tmp/algo-reports`。
+  判定：`mkdir -p <候选>` 成功 **且** 实写一次测试文件成功 **且** `df -Pk <候选>` 的可用块 ≥ 102400。只看 mkdir 成功不够：路径可能被文件占用，或分区已满；只用 `[ -w ]` 也不够：root 对只读目录仍返回可写。
+  预检片段（可直接执行，`$1` 为任务显式路径）：
+
+  ```bash
+  for cand in "${1:-}" "$HOME/algo-reports" "/home/$USER/algo-reports" "/tmp/algo-reports"; do
+    [ -n "$cand" ] || continue
+    mkdir -p "$cand" 2>/dev/null || continue
+    touch "$cand/.write-test.$$" 2>/dev/null || continue
+    rm -f "$cand/.write-test.$$"
+    avail=$(df -Pk "$cand" | awk 'NR==2{print $4}')
+    [ "${avail:-0}" -ge 102400 ] || continue
+    echo "$cand"; break
+  done
+  ```
+
+  选定后执行 `mkdir -p <root>/.work/tmp <root>/.work/pip-cache`，并 `export TMPDIR=<root>/.work/tmp PIP_CACHE_DIR=<root>/.work/pip-cache`。预检**不得删除或覆盖**已存在的 `.work/`，分支跟进依赖其中的台账。
+  候选 3 不可用时按 4、5 降级，并把最终路径与原因写入报告头部 `输出根目录` 一行。
+- 在输出根目录建档：slug 用英文术语 kebab-case，用户原始叫法记在报告头部
 - 检索词表写入报告附录与 `.work/terms.txt`，供后续复用与审计
 - 产出：报告目录（`report.md` 待写）、台账 `.work/papers.md`、检索词表 `.work/terms.txt`；报告头部记录种子论文、技术路线偏好、用户补充
 - 检查点：范围、种子核实等级、偏好、关键词、假设、深度档都已明确
