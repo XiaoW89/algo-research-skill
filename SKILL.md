@@ -31,7 +31,7 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 读 `references/requirements-interview.md`。目的：确定范围、需求与深度档。
 - 方向有歧义时，先列 2–4 个候选英文术语请用户确认（例：抠图 → image / alpha / portrait / trimap-free matting）
 - 按访谈清单补问需求，每轮 ≤4 问；用户说"随便看看"则采用默认假设，并在报告头部显著标注
-- 在 `~/algo-reports/<slug>/` 建档：slug 用英文术语 kebab-case，用户原始叫法记在报告头部
+- 在 `~/algo-reports/<slug>/` 建档：slug 用英文术语 kebab-case，用户原始叫法记在报告头部；输出根目录可经参数覆盖（如测试时放当前目录）
 - 产出：报告目录（`report.md` 待写）、台账 `.work/papers.md`
 - 检查点：范围、假设、深度档都已明确
 
