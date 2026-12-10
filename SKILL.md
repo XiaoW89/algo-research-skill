@@ -28,12 +28,13 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 ## 工作流
 
 **Phase 0 对齐与建档**
-读 `references/requirements-interview.md`。目的：确定范围、需求与深度档。
-- 方向有歧义时，先列 2–4 个候选英文术语请用户确认（例：抠图 → image / alpha / portrait / trimap-free matting）
-- 按访谈清单补问需求，每轮 ≤4 问；用户说"随便看看"则采用默认假设，并在报告头部显著标注
+读 `references/requirements-interview.md`。目的：确定范围、关键词、需求与深度档。
+- **术语扩展与确认**（必选，任何深度档都要做）：① 执行者根据用户输入列出 2–4 个核心英文术语；② 快速搜索 1 篇最新综述（限近 2–3 年），从 intro/related work 提取同义词、子方向、相关任务；③ 合并"核心术语 + 综述提取词 + 通用基线关键词（按任务类型，见 requirements-interview.md）"成检索词表；④ 用 AskUserQuestion 让用户确认或补充关键词，不可跳过此步——即使用户说"随便看看"，也要确认关键词以避免跑偏
+- 其他维度按访谈清单补问，每轮 ≤4 问；用户说"随便看看"则其他维度采用默认假设，并在报告头部显著标注
 - 在输出根目录建档：默认 `~/algo-reports/`，可用参数 `--out-root <path>` 覆盖（任务显式路径 > 参数 > 默认）；slug 用英文术语 kebab-case，用户原始叫法记在报告头部
-- 产出：报告目录（`report.md` 待写）、台账 `.work/papers.md`
-- 检查点：范围、假设、深度档都已明确
+- 检索词表写入报告附录与 `.work/terms.txt`，供后续复用与审计
+- 产出：报告目录（`report.md` 待写）、台账 `.work/papers.md`、检索词表 `.work/terms.txt`
+- 检查点：范围、关键词、假设、深度档都已明确
 
 **Phase 1 检索**
 读 `references/sources.md`。目的：建立文献台账。
