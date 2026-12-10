@@ -59,6 +59,7 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 
 **Phase 1 检索**
 读 `references/sources.md`。目的：建立文献台账。
+- 开跑前按 `sources.md` 第 2 节跑探针，结果写 `.work/sources.md`；本轮走哪条链路由探针结果决定，文档里的观测值不作数
 - 顺序：最新综述 → 顶会 / 顶刊（CVPR / ICCV / ECCV / WACV、NeurIPS / ICLR / ICML、AAAI、TPAMI / IJCV）→ 工程信号（Papers with Code、GitHub）
 - 里程碑：借综述与引用链定位各代代表作；旧工作只记台账、不精读，精读预算留给近 10 年
 - 种子引用链：对已核实种子用 OpenAlex 扩引用链——`referenced_works` 查前驱、`filter=cites:<id>` 查后续；快速档最多 3 篇种子、深挖 5 篇，每篇前驱/后续各 ≤3 条；S2 网页回退；不调用 S2 API；命中计入 10–15 篇预算并按 DOI/arXiv/标题去重
