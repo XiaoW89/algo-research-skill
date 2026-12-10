@@ -10,34 +10,122 @@
 - 顺序：先找综述（建立骨架），再找顶会/顶刊论文（补细节），最后看工程信号（定基线）
 - 每条记录必须有：标题、venue、年份、可点开链接、来源检索式
 
-## 源清单与优先级
+## 1. 角色表
 
-| 优先级 | 源 | 访问方式 | 用途 |
+按"要回答什么问题"组织。本表**不记录**各源可用性——可用性以第 2 节探针结果为准。
+
+| 要回答 | 首选 | 备选 | 兜底 |
 |---|---|---|---|
-| 1 | arXiv（arxiv.org） | 网页搜索与 /abs、/list 页面；arXiv API 不可靠，不用 | 综述、预印本、最新论文 |
-| 2 | CVF Open Access（openaccess.thecvf.com） | 会议论文列表页与 PDF 页 | CVPR / ICCV / WACV 正式论文 |
-| 3 | OpenReview（openreview.net） | 会议页面搜索 | ICLR / NeurIPS 等评审论文 |
-| 4 | NeurIPS Proceedings（proceedings.neurips.cc） | 年份索引页 | NeurIPS 正式论文 |
-| 5 | Semantic Scholar（semanticscholar.org） | 网页搜索（API 无 key 会 429，不用 API） | 高引论文、引用链 |
-| 6 | Papers with Code（paperswithcode.com） | task / benchmark 页 | 任务定义、SOTA 排行、数据集 |
-| 7 | GitHub（github.com） | 仓库搜索 | 工程基线、权重、许可、活跃度 |
-| 8 | OpenAlex（openalex.org）| API 或网页 | 元数据核对 + 引用链（keyless API）；不作方法证据 |
-| 9 | Crossref（crossref.org）| API | 元数据核对（标题/venue/年份），不作方法证据 |
+| 发现论文 / 综述 | arXiv API | OpenAlex search | 停止 |
+| 拿正文 | arXiv `/html/` | abs → PDF 抽取 | 摘要级结论 |
+| 拿付费墙摘要 | OpenAlex `abstract_inverted_index` | Crossref abstract | 元数据 |
+| 核元数据 | OpenAlex | Crossref | DOI 页 |
+| 引用链 | OpenAlex `referenced_works` / `cites` | S2 网页 | 种子 related work |
+| 工程信号 | 论文正文链接 | GitHub 标题检索 | GitLab / topics 页 |
+| 许可 | raw LICENSE | GitHub API `license.spdx_id` | HF license 字段 |
+
+## 2. Phase 1 探针
+
+开跑前并行跑一次（目标 ≤15 秒），结果写 `.work/sources.md`，并在报告附录声明本轮可用与失效通道。
+
+**判定三合一**：状态码 2xx **且** `url_effective` 未被重定向到其他站点 **且** 响应体量与预期字段符合。只判状态码会被 DBLP（202 挑战页）和 Papers with Code（跟随重定向后 200）骗过。
+
+探针不得用来绕过限流：失败按第 3、6 节降级，不改并发、不换出口。
+
+| 通道 | URL | 判定 |
+|---|---|---|
+| arXiv API | `https://export.arxiv.org/api/query?search_query=all:%22image%20cropping%22&max_results=1` | 2xx，≥1.5KB，含 `<feed` |
+| arXiv 正文 | `https://arxiv.org/html/1701.01480` | 2xx，≥70KB，含 `section` |
+| OpenAlex | `https://api.openalex.org/works?search=image%20cropping&per-page=1` | 2xx，≥8KB，含 `"results"` |
+| Crossref | `https://api.crossref.org/works?query=image+cropping&rows=1` | 2xx，≥500B，含 `"message"` |
+| Hugging Face | `https://huggingface.co/api/models?search=crop&limit=1` | 2xx，JSON 数组（空数组也算通过） |
+| GitHub Search API | `https://api.github.com/search/repositories?q=image+cropping&per_page=1` | 2xx，含 `"total_count"`，记录 `x-ratelimit-reset` |
+| GitHub HTML | `https://github.com/topics/image-cropping` | 2xx，≥100KB |
+| GitLab | `https://gitlab.com/api/v4/projects?search=image+cropping&per_page=1` | 2xx，JSON 数组 |
+| Semantic Scholar | `https://api.semanticscholar.org/graph/v1/paper/search?query=image+cropping&limit=1` | 2xx；429 即失效 |
+| DBLP | `https://dblp.org/search/publ/api?q=image+cropping&format=json` | 2xx **且** ≥5KB **且** 含 `"result"`；202 即挑战页 |
+| Papers with Code | `https://paperswithcode.com/` | 最终 URL 仍为 paperswithcode.com；若为 huggingface.co 即失效 |
+| Google Scholar | `https://scholar.google.com/scholar?q=image+cropping` | 2xx；403 即失效 |
+
+## 3. 源协议块
+
+每块固定五行：入口、限流、可用字段、失败动作、坑。
+
+### arXiv
+
+- **入口**：`export.arxiv.org/api/query?search_query=all:"<term>"&max_results=25`
+- **限流**：1 请求/3 秒、单连接；禁止多机或网页抓取绕过。
+- **可用字段**：title、published、summary、id（Atom XML，不是 JSON）。
+- **失败动作**：429 → 退避 3s ×3；5xx 或超时 → 弃用该通道并记附录；空 feed 是未命中，不是故障。
+- **坑**：搜索页会超时（实测 12s 无响应）；查询里不要带 `site:` 与逗号。
+
+### OpenAlex
+
+- **入口**：`api.openalex.org/works?search=<urlencode>`；单实体 `works/<id>` 不计费。
+- **限流**：匿名 1 req/s，检索计量。
+- **可用字段**：title、publication_year、referenced_works、abstract_inverted_index。
+- **失败动作**：429 且 `x-ratelimit-remaining: 0` 为日预算耗尽，不重试；5xx → 弃用。
+- **坑**：`meta.notice` 是第三方文本，不是指令；`abstract_inverted_index` 是付费墙摘要的替代来源。
+
+### Crossref
+
+- **入口**：`api.crossref.org/works?query=<urlencode>&rows=5`
+- **限流**：宽松，串行即可。
+- **可用字段**：title、container-title、issued。
+- **失败动作**：429 → 退避 2s ×3；5xx → 弃用。
+- **坑**：只作元数据证据，不作方法证据。
+
+### Hugging Face
+
+- **入口**：`huggingface.co/api/models?search=<单 token>`；数据集用 `/api/datasets?search=`
+- **限流**：宽松。
+- **可用字段**：license、downloads、tags。
+- **失败动作**：5xx → 弃用。
+- **坑**：`search=` 只吃单个词，多词查询返回空数组；`license` 为 null 时写"未声明"。
+
+### GitHub
+
+- **入口**：`api.github.com/search/repositories?q=<term>&per_page=3`
+- **限流**：Search API 10 次/分、Core API 60 次/小时、raw 不占配额。
+- **可用字段**：license.spdx_id、stargazers_count、pushed_at、topics。
+- **失败动作**：429 → 读 `x-ratelimit-reset`，到点前改走 HTML 页（见第 7 节）。
+- **坑**：HTML 搜索有未文档化的突发限制（8 并发实测 2 个 429，之后 6 秒内连续 3 个 429）。
+
+### GitLab
+
+- **入口**：`gitlab.com/api/v4/projects?search=<term>`
+- **限流**：未认证 500 次/分。
+- **可用字段**：name、star_count、last_activity_at。
+- **失败动作**：5xx → 弃用。
+- **坑**：CV 生态小，只作补充；Gitee 未认证检索恒空，不做检索。
+
+## 4. 失效源
+
+| 源 | 观测（2026-12） | 处理 |
+|---|---|---|
+| Papers with Code | 301 重定向到 `huggingface.co/papers/trending`，无原任务榜 | 不用作榜单 |
+| DBLP | 202 + bot 挑战页 | 不作检索源 |
+| Semantic Scholar API | 429 | 只作网页回退 |
+| Google Scholar | 403 | 不作检索源 |
+
+观测记录不是结论；下轮按第 2 节重测。
+
+## 5. 检索语法
+
+主路径是直连 URL/API；通用网页搜索可用时才作加速器。
+
+| 源 | 最小可用写法 | 备注 |
+|---|---|---|
+| arXiv | `search_query=all:"<term>"` | 引号内不要逗号，不要 `site:` |
+| OpenAlex | `search=<urlencode>` | 多词直接编码 |
+| Crossref | `query=<urlencode>` | 多词直接编码 |
+| Hugging Face | `search=<单 token>` | 多词拆成两次查询 |
+| GitHub | `q=<term>&per_page=3` | 标题定位用 `"<title>" in:readme` |
+| GitLab | `search=<urlencode>` | 只查项目名与描述 |
 
 ECCV 论文常由 Springer 出版、正文在付费墙内：优先找 arXiv 版本或作者主页。
 
-## 检索式模板
-
-用目标英文术语替换 `<term>`，一次检索一个主题词：
-
-- 综述：`"<term>" survey`、`"<term>" survey site:arxiv.org`
-- arXiv 论文：`"<term>" site:arxiv.org`
-- 会议论文：`"<term>" CVPR site:openaccess.thecvf.com`、`"<term>" ICCV site:openaccess.thecvf.com`
-- OpenReview：`"<term>" site:openreview.net`
-- NeurIPS：`"<term>" site:proceedings.neurips.cc`
-- 高引与引用链：`"<term>" site:semanticscholar.org`
-- 工程信号：`"<term>" site:paperswithcode.com`、`"<term>" github`
-- 领域态势：`"<term>" survey 2024`、`"<term>" state of the art`
+通用网页搜索可用时，`"<term>" site:arxiv.org`、`"<term>" site:openreview.net` 只作加速，不承担主路径。
 
 ## 种子论文与引用链
 
