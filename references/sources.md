@@ -172,18 +172,29 @@ ECCV 论文常由 Springer 出版、正文在付费墙内：优先找 arXiv 版�
 - 综述用于建立术语表与分代时间线的骨架；方法细节回到原始论文核对
 - 综述同时用于识别各代里程碑：旧工作只取代表作（类似检测的 SSD / Faster R-CNN / YOLO / CenterNet），不铺开检索旧论文
 
-## 回退规则
+## 6. 回退与停止条件
 
-- WebSearch 或 Semantic Scholar 失效 → 用 WebFetch 直连 arXiv 搜索页（`https://arxiv.org/search/?query=<term>&searchtype=all`）与 abs 页；必要时用 OpenAlex（`https://api.openalex.org/works?search=<term>`）或 Crossref（`https://api.crossref.org/works?query=<term>`）做元数据核对
-- IEEE Xplore / Springer 付费墙 → 找 arXiv 版本、作者主页、OpenAccess 页面
-- 链接打不开 → 换用 DOI 页或 arXiv 摘要页；若 DOI 也不可达，用 OpenAlex/Crossref 核对元数据（标题、venue、年份），并在附录标注"元数据核对"
-- 任何失败与未覆盖的范围写入报告附录，不猜测内容
+- **发现类通道**（arXiv、OpenAlex、Crossref）：任一探针通过即可继续；失败的通道在报告附录记"本轮失效"，附检索式。
+- **停止条件**：三个发现类通道全部探针失败时停止检索，向用户说明"本轮无法建立可核实台账"。不下载、不凭记忆成文。
+- **精读类通道**（正文、摘要、引用链）失败时降级到下一档，不阻塞成文；降级原因写附录。
+- **替代路径**：IEEE Xplore / Springer 付费墙 → 找 arXiv 版本、作者主页、OpenAccess 页面；链接打不开 → 换 DOI 页或 arXiv 摘要页；DOI 也不可达 → 用 OpenAlex/Crossref 核对元数据（标题、venue、年份），附录标"元数据核对"。
+- 任何失败与未覆盖的范围写入报告附录，不猜测内容。
 
-## 工程信号
+## 7. 工程信号与仓库检索
 
-- Papers with Code：找任务定义页与 SOTA 榜，确认"大家都在测什么"
-- GitHub：看 stars、最近提交、权重是否放出、LICENSE；许可结论以 LICENSE 文件为准
-- awesome 列表可作为线索索引，但条目本身不作为证据
-- 博客 / 公众号只作线索，不作证据
+| 用途 | 通道 | 预算 | 备注 |
+|---|---|---|---|
+| 论文给了链接 | 直连仓库页 / raw LICENSE | 不限 | 优先，最省事 |
+| 发现仓库 | Search API `repositories?q=...&per_page=3` | ≤5 次/报告，间隔 ≥7s | 一次返回 stars / license / pushed_at / topics |
+| 按标题精确定位 | 同上，加 `"<title>" in:readme` | 计入上面 5 次 | 命中率最高 |
+| 复核单个仓库 | repo HTML 页、raw LICENSE | 不计 API 配额，串行 ≥5s | 许可结论以 LICENSE 文件为准 |
+| API 被限流 | HTML 搜索页 | 仅第 1 页，串行 ≥10s | 无 license 字段，记为降级并写附录 |
+| GitHub 无结果 | GitLab `/api/v4/projects?search=` | 1 次/子方向 | Gitee 不做检索 |
+
+- **去重**：结果落 `.work/repos.json`，按 `full_name` 去重，跨查询复用；同一仓库第二次出现不再发请求。
+- **论文正文抽链接**：取 arXiv `/html/` 全文，在 References 之前匹配 `github.com|gitlab.com/<owner>/<repo>`，剔除 LaTeXML、arxiv/html_feedback 等工具链链接；命中超过 3 个时用论文标题收敛。
+- **降级不改判**：降级到 HTML 时没有 license 字段，必须回落到 raw LICENSE；不得因降级改判"可商用"。
+- **未找到**：GitHub 无结果不等于未开源，写"未找到官方实现"，不进工程基线表。
+- awesome 列表只作线索索引，条目本身不作为证据；博客 / 公众号只作线索，不作证据。
 
 工具允许时可并行检索，但所有结果必须合并进同一台账。
