@@ -16,8 +16,9 @@
 
 | 要回答 | 首选 | 备选 | 兜底 |
 |---|---|---|---|
-| 发现论文 / 综述 | arXiv API | OpenAlex search | 停止 |
+| 发现论文 / 综述 | arXiv API | OpenAlex search | Crossref query；三者全失败则停止 |
 | 拿正文 | arXiv `/html/` | abs → PDF 抽取 | 摘要级结论 |
+| 拿会议正文 | CVF OpenAccess | OpenReview | NeurIPS proceedings |
 | 拿付费墙摘要 | OpenAlex `abstract_inverted_index` | Crossref abstract | 元数据 |
 | 核元数据 | OpenAlex | Crossref | DOI 页 |
 | 引用链 | OpenAlex `referenced_works` / `cites` | S2 网页 | 种子 related work |
@@ -40,12 +41,16 @@
 | Crossref | `https://api.crossref.org/works?query=image+cropping&rows=1` | 2xx，≥500B，含 `"message"` |
 | Hugging Face | `https://huggingface.co/api/models?search=crop&limit=1` | 2xx，JSON 数组（空数组也算通过） |
 | GitHub Search API | `https://api.github.com/search/repositories?q=image+cropping&per_page=1` | 2xx，含 `"total_count"`，记录 `x-ratelimit-reset` |
-| GitHub HTML | `https://github.com/topics/image-cropping` | 2xx，≥100KB |
+| GitHub HTML 搜索 | `https://github.com/search?q=image+cropping&type=repositories` | 2xx，响应含 `data-testid="results-list"`（空结果页也有 133KB，体量判不出来） |
 | GitLab | `https://gitlab.com/api/v4/projects?search=image+cropping&per_page=1` | 2xx，JSON 数组 |
 | Semantic Scholar | `https://api.semanticscholar.org/graph/v1/paper/search?query=image+cropping&limit=1` | 2xx；429 即失效 |
 | DBLP | `https://dblp.org/search/publ/api?q=image+cropping&format=json` | 2xx **且** ≥5KB **且** 含 `"result"`；202 即挑战页 |
 | Papers with Code | `https://paperswithcode.com/` | 最终 URL 仍为 paperswithcode.com；若为 huggingface.co 即失效 |
 | Google Scholar | `https://scholar.google.com/scholar?q=image+cropping` | 2xx；403 即失效 |
+
+GitHub Search API 返回 403 且 `x-ratelimit-remaining: 0` 是配额耗尽（可恢复），在 `.work/sources.md` 里记"配额耗尽"，不记入"本轮失效通道"。
+
+JSON 接口的字段判据是"能解析且结构符合"，空数组不算失败；Gitee 判"不可用"依据的是所有查询都返回空，不是单次空数组。
 
 ## 3. 源协议块
 
@@ -88,7 +93,7 @@
 - **入口**：`api.github.com/search/repositories?q=<term>&per_page=3`
 - **限流**：Search API 10 次/分、Core API 60 次/小时、raw 不占配额。
 - **可用字段**：license.spdx_id、stargazers_count、pushed_at、topics。
-- **失败动作**：429 → 读 `x-ratelimit-reset`，到点前改走 HTML 页（见第 7 节）。
+- **失败动作**：403/429 → 读 `x-ratelimit-remaining` 与 `x-ratelimit-reset`；`remaining: 0` 记"配额耗尽（可恢复）"，不记失效；到点前改走 HTML 搜索页（见第 7 节）。
 - **坑**：HTML 搜索有未文档化的突发限制（8 并发实测 2 个 429，之后 6 秒内连续 3 个 429）。
 
 ### GitLab
@@ -98,6 +103,14 @@
 - **可用字段**：name、star_count、last_activity_at。
 - **失败动作**：5xx → 弃用。
 - **坑**：CV 生态小，只作补充；Gitee 未认证检索恒空，不做检索。
+
+### 会议论文
+
+- **入口**：CVF `openaccess.thecvf.com` 会议列表页；OpenReview `openreview.net` 会议页；NeurIPS `proceedings.neurips.cc` 年份索引页。
+- **限流**：宽松，串行。
+- **可用字段**：标题、作者、PDF 链接。
+- **失败动作**：403 或超时 → 改找 arXiv 版本或作者主页。
+- **坑**：CVF 部分 PDF 页 403；ECCV 正文常在 Springer 付费墙内，优先找 arXiv 版本。
 
 ## 4. 失效源
 
@@ -178,6 +191,7 @@ ECCV 论文常由 Springer 出版、正文在付费墙内：优先找 arXiv 版�
 - **停止条件**：三个发现类通道全部探针失败时停止检索，向用户说明"本轮无法建立可核实台账"。不下载、不凭记忆成文。
 - **精读类通道**（正文、摘要、引用链）失败时降级到下一档，不阻塞成文；降级原因写附录。
 - **替代路径**：IEEE Xplore / Springer 付费墙 → 找 arXiv 版本、作者主页、OpenAccess 页面；链接打不开 → 换 DOI 页或 arXiv 摘要页；DOI 也不可达 → 用 OpenAlex/Crossref 核对元数据（标题、venue、年份），附录标"元数据核对"。
+- **PDF 抽取**：先试 `pdftotext`；没有则 `python3 -m pip install --target <root>/.work/pylibs pypdf`，用 `python3 -I` 读取；仍不行按摘要级处理。
 - 任何失败与未覆盖的范围写入报告附录，不猜测内容。
 
 ## 7. 工程信号与仓库检索
@@ -189,6 +203,7 @@ ECCV 论文常由 Springer 出版、正文在付费墙内：优先找 arXiv 版�
 | 按标题精确定位 | 同上，加 `"<title>" in:readme` | 计入上面 5 次 | 命中率最高 |
 | 复核单个仓库 | repo HTML 页、raw LICENSE | 不计 API 配额，串行 ≥5s | 许可结论以 LICENSE 文件为准 |
 | API 被限流 | HTML 搜索页 | 仅第 1 页，串行 ≥10s | 无 license 字段，记为降级并写附录 |
+| API 与 HTML 都被限 | 论文正文里的直链 / raw | 不限 | 仍拿不到就写"本轮仓库信号缺失"，不猜 |
 | GitHub 无结果 | GitLab `/api/v4/projects?search=` | 1 次/子方向 | Gitee 不做检索 |
 
 - **去重**：结果落 `.work/repos.json`，按 `full_name` 去重，跨查询复用；同一仓库第二次出现不再发请求。

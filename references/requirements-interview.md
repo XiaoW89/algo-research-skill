@@ -8,7 +8,7 @@
 
 ### 扩展流程
 1. **执行者先列核心术语**：根据用户输入列出 2–4 个核心英文术语（如"行人检测" → pedestrian detection / person detection / human detection / crowd detection）
-2. **从最新综述学习**：用第一个核心术语快速搜 1 篇最新综述（`"<term>" survey site:arxiv.org` 限近 2–3 年），从 intro / related work 提取同义词、子方向、相关任务名
+2. **从最新综述学习**：用第一个核心术语快速搜 1 篇最新综述（`"<term>" survey site:arxiv.org` 限近 2–3 年；网页搜索不可用时改用 `https://export.arxiv.org/api/query?search_query=all:<term>%20survey&sortBy=submittedDate&sortOrder=descending&max_results=10`），从 intro / related work 提取同义词、子方向、相关任务名
 3. **加通用基线关键词**：按任务类型补充通用基线（见下表）
 3.5 **核实种子并提词**：第一轮给出的种子先按三级核实，从已核实种子标题/摘要提 2–5 个“种子提取词”；补充里的种子在补充返回后核实。未核实/非 CV 种子不提词。
 4. **生成检索词表**：合并“核心术语 + 综述提取词 + 种子论文标题/摘要提取词（若有，标'种子提取词'）+ 通用基线关键词”，去重后按优先级排序（核心 > 综述提取 > 种子提取 > 通用）

@@ -11,7 +11,7 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 
 - 触发语："调研 / 了解 / 梳理 / 选型 / 落地 + 某个视觉算法"；"X 的发展脉络"；"X 有哪些开源实现或数据集"
 - 显式调用：`/algo-research <方向> [约束] [深度]`
-- 参数：方向必填（如"美学抠图"）；约束可选（如"移动端 30fps、无标注数据"）；深度可选，默认快速摸底
+- 参数：方向必填（如"美学抠图"）；约束可选（如"移动端 30fps、无标注数据"）；深度可选，默认快速摸底；`--out-root <path>` 可选，覆盖输出根（任务显式路径 > 参数 > 默认）
 
 ## 范围
 
@@ -34,24 +34,26 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 - **种子处理**：第一轮给出的种子先按三级核实（内容核实/元数据核实/未核实）、提词，再做术语扩展；补充里的种子在补充返回后核实。方向相符且核实通过（内容核实/元数据核实）的种子发 T-ID；未核实或非 CV/与方向不符的不进台账，只在头部备注；台账来源标 `用户种子`，按 DOI/arXiv ID/标题去重；种子已被综述覆盖时不再重复建行。
 - **术语扩展与确认**（必选，任何深度档都要做）：① 执行者根据用户输入列出 2–4 个核心英文术语；② 快速搜索 1 篇最新综述（限近 2–3 年），从 intro/related work 提取同义词、子方向、相关任务；③ 合并"核心术语 + 综述提取词 + 种子提取词 + 通用基线关键词"成检索词表；④ 用 AskUserQuestion 让用户确认或补充关键词（题干放完整词表，选项"全部确认 / 增删（输入框）/ 重新生成"），不可跳过——即使用户说"随便看看"，也要确认关键词以避免跑偏
 - **收尾补充**：关键词确认返回后单独发起一次 AskUserQuestion；题干"还有什么补充？硬约束（许可/CPU/时延/数据）请明确写出；有请直接在输入框写，没有请选'暂无补充'"；选项"暂无补充 / 跳过，开始检索"；与默认假设冲突时以用户补充为准并更新头部假设。
-- **环境预检（建档前，必做）**：按下列顺序选输出根，取第一个"可写且所在分区可用 ≥100MB"的候选：1. 任务显式路径；2. `--out-root <path>`；3. `~/algo-reports/`；4. `/home/$USER/algo-reports`；5. `/tmp/algo-reports`。
-  判定：`mkdir -p <候选>` 成功 **且** 实写一次测试文件成功 **且** `df -Pk <候选>` 的可用块 ≥ 102400。只看 mkdir 成功不够：路径可能被文件占用，或分区已满；只用 `[ -w ]` 也不够：root 对只读目录仍返回可写。
-  预检片段（可直接执行，`$1` 为任务显式路径）：
+- **环境预检（建档前，必做）**：按下列顺序选输出根，取第一个"可写且所在分区可用 ≥1GB"的候选：1. 任务显式路径；2. `$OUT_ROOT`（`--out-root` 的值）；3. `~/algo-reports/`；4. `/home/$USER/algo-reports`；5. `/tmp/algo-reports`（仅当 `/tmp` 为独立分区时才有意义）。
+  判定：`mkdir -p <候选>` 成功 **且** 实写一次测试文件成功 **且** `df -Pk <候选>` 的可用块 ≥ 1048576（1GB）。只看 mkdir 成功不够：路径可能被文件占用，或分区已满；只用 `[ -w ]` 也不够：root 对只读目录仍返回可写。不用"已用百分比"作判据：`/home` 97% 已用但仍有 400G 以上可用，是健康候选。
+  预检片段（可直接执行，`$1` 为任务显式路径，`$OUT_ROOT` 为 `--out-root` 的值）：
 
   ```bash
-  for cand in "${1:-}" "$HOME/algo-reports" "/home/$USER/algo-reports" "/tmp/algo-reports"; do
+  for cand in "${1:-}" "${OUT_ROOT:-}" "$HOME/algo-reports" "/home/$USER/algo-reports" "/tmp/algo-reports"; do
     [ -n "$cand" ] || continue
     mkdir -p "$cand" 2>/dev/null || continue
     touch "$cand/.write-test.$$" 2>/dev/null || continue
     rm -f "$cand/.write-test.$$"
     avail=$(df -Pk "$cand" | awk 'NR==2{print $4}')
-    [ "${avail:-0}" -ge 102400 ] || continue
+    [ "${avail:-0}" -ge 1048576 ] || continue
     echo "$cand"; break
   done
   ```
 
-  选定后执行 `mkdir -p <root>/.work/tmp <root>/.work/pip-cache`，并 `export TMPDIR=<root>/.work/tmp PIP_CACHE_DIR=<root>/.work/pip-cache`。预检**不得删除或覆盖**已存在的 `.work/`，分支跟进依赖其中的台账。
-  候选 3 不可用时按 4、5 降级，并把最终路径与原因写入报告头部 `输出根目录` 一行。
+  选定后建两级目录：根级 `<root>/.work/` 只放 `tmp/` 与 `pip-cache/`；台账、检索词表、`sources.md`、`repos.json` 都在报告级 `<root>/<slug>/.work/`。不要把台账放进根级 `.work/`。
+  临时目录重定向在**每条相关命令**前生效（`export` 不跨 shell 持久）：`TMPDIR=<root>/.work/tmp PIP_CACHE_DIR=<root>/.work/pip-cache <命令>`，或写进 `<root>/.work/env.sh` 后每条命令前 `source`。
+  预检**不得删除或覆盖**已存在的 `.work/`。分支跟进时先读旧报告头部的 `输出根目录` 并直接沿用该根，不再重走梯度。
+  候选不可用时按 1→5 顺序降级，把最终路径与原因写入报告头部 `输出根目录` 一行。
 - 在输出根目录建档：slug 用英文术语 kebab-case，用户原始叫法记在报告头部
 - 检索词表写入报告附录与 `.work/terms.txt`，供后续复用与审计
 - 产出：报告目录（`report.md` 待写）、台账 `.work/papers.md`、检索词表 `.work/terms.txt`；报告头部记录种子论文、技术路线偏好、用户补充
@@ -60,7 +62,7 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 **Phase 1 检索**
 读 `references/sources.md`。目的：建立文献台账。
 - 开跑前按 `sources.md` 第 2 节跑探针，结果写 `.work/sources.md`；本轮走哪条链路由探针结果决定，文档里的观测值不作数
-- 顺序：最新综述 → 顶会 / 顶刊（CVPR / ICCV / ECCV / WACV、NeurIPS / ICLR / ICML、AAAI、TPAMI / IJCV）→ 工程信号（Papers with Code、GitHub）
+- 顺序：最新综述 → 顶会 / 顶刊（CVPR / ICCV / ECCV / WACV、NeurIPS / ICLR / ICML、AAAI、TPAMI / IJCV）→ 工程信号（GitHub HTML/API；Papers with Code 已并入 HF，不作榜单）
 - 里程碑：借综述与引用链定位各代代表作；旧工作只记台账、不精读，精读预算留给近 10 年
 - 种子引用链：对已核实种子用 OpenAlex 扩引用链——`referenced_works` 查前驱、`filter=cites:<id>` 查后续；快速档最多 3 篇种子、深挖 5 篇，每篇前驱/后续各 ≤3 条；S2 网页回退；不调用 S2 API；命中计入 10–15 篇预算并按 DOI/arXiv/标题去重
 - 检索排序：按技术路线偏好调整检索排序（专用/通用/生成式关键词见 `requirements-interview.md`）；快速档引用链精读 ≤5 条、深挖 ≤10 条，其余仅台账线索；综述/里程碑优先
@@ -89,7 +91,7 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 
 **Phase 5 成文**
 读 `references/report-template.md`。目的：产出完整报告。
-- 输出 `~/algo-reports/<slug>/report.md`；中文、表格化对比、每条断言带来源
+- 输出到 Phase 0 选定的输出根：`<root>/<slug>/report.md`（见报告头部 `输出根目录` 一行）；中文、表格化对比、每条断言带来源
 - 聊天中给 1 屏 TL;DR + 文件路径
 
 **Phase 6 自检**
@@ -116,3 +118,5 @@ description: 给定一个计算机视觉（CV）算法方向与落地需求，�
 - [ ] 偏好已记录；路线偏离有理由；偏好窄于"不限"时至少 1 条对照路线
 - [ ] 每条补充硬约束在对应阶段有显式回应；长补充原文在 §11
 - [ ] 引用链覆盖情况（含降级/未覆盖）已写进附录
+- [ ] 报告写在 Phase 0 选定的输出根，头部 `输出根目录` 与实际路径一致
+- [ ] 附录含 `本轮可用通道` / `本轮失效通道` 两行（取自 `.work/sources.md` 的探针结果）
