@@ -187,7 +187,7 @@ ECCV 论文常由 Springer 出版、正文在付费墙内：优先找 arXiv 版�
 
 ### 综述溯源（Phase 0 术语扩展时用）
 
-- 顺序：种子论文 → 仓库对应论文 → 仓库词 → 核心术语；按顺序取到第一篇即停，完整词表二次补查另取 1 篇（总共最多 2 篇）。溯源前先核实种子/仓库，未核实/非 CV 不参与。
+- 顺序：种子论文 → 仓库对应论文 → 仓库词 → 核心术语；第一遍取到第一篇即停；词表合并后二次补查另取 1 篇（总共最多 2 篇）。溯源前先核实种子/仓库，未核实/非 CV 不参与。
 - 年份分叉：种子发表距今 ≤3 年查 `referenced_works`，>3 年查 `filter=cites:<id>&sort=cited_by_count:desc`；老种子的前驱只会更老。
 - 预算：两篇综述计入 Phase 1 的必读综述预算，不额外加篇数。
 - 降级：OpenAlex 不可达、无命中或标题未匹配时，按第 6 节回退并用核心术语搜综述；附录记 `综述溯源降级`。
@@ -217,7 +217,7 @@ ECCV 论文常由 Springer 出版、正文在付费墙内：优先找 arXiv 版�
 - **论文正文抽链接**：取 arXiv `/html/` 全文，在 References 之前匹配 `github.com|gitlab.com/<owner>/<repo>`，剔除 LaTeXML、arxiv/html_feedback 等工具链链接；命中超过 3 个时用论文标题收敛。
 - **降级不改判**：降级到 HTML 时没有 license 字段，必须回落到 raw LICENSE；不得因降级改判"可商用"。
 - **未找到**：GitHub 无结果不等于未开源，写"未找到官方实现"，不进工程基线表。
-- **用户提供仓库**：核实等级按 `requirements-interview.md` 的三级判定；`元数据核实` 的仓库不得承载许可结论，许可必须回落到 raw LICENSE；用户仓库同样按 `full_name` 去重，进 `repos.json`。
+- **用户提供仓库**：核实等级按 `requirements-interview.md` 的三级判定；`元数据核实` 的仓库不得承载许可结论，API 的 license 字段只作线索，许可必须回落到 raw LICENSE；用户仓库同样按 `full_name` 去重，进 `repos.json`。
 - **仓库找论文**：按 README 明确引用、README 内 badge 文字、`"<repo>" in:readme` 三种方式，命中唯一论文时按种子流程核实；命中多于一篇或只有同名项目时记"论文匹配存疑（不计入）"；`in:readme` 最多 2 次，计入第 7 节配额。
 - awesome 列表只作线索索引，条目本身不作为证据；博客 / 公众号只作线索，不作证据。
 
