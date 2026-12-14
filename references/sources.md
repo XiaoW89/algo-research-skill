@@ -210,6 +210,8 @@ ECCV 论文常由 Springer 出版、正文在付费墙内：优先找 arXiv 版�
 - **论文正文抽链接**：取 arXiv `/html/` 全文，在 References 之前匹配 `github.com|gitlab.com/<owner>/<repo>`，剔除 LaTeXML、arxiv/html_feedback 等工具链链接；命中超过 3 个时用论文标题收敛。
 - **降级不改判**：降级到 HTML 时没有 license 字段，必须回落到 raw LICENSE；不得因降级改判"可商用"。
 - **未找到**：GitHub 无结果不等于未开源，写"未找到官方实现"，不进工程基线表。
+- **用户提供仓库**：核实等级按 `requirements-interview.md` 的三级判定；`元数据核实` 的仓库不得承载许可结论，许可必须回落到 raw LICENSE；用户仓库同样按 `full_name` 去重，进 `repos.json`。
+- **仓库找论文**：按 README 明确引用、README 内 badge 文字、`"<repo>" in:readme` 三种方式，命中唯一论文时按种子流程核实；命中多于一篇或只有同名项目时记"论文匹配存疑（不计入）"；`in:readme` 最多 2 次，计入第 7 节配额。
 - awesome 列表只作线索索引，条目本身不作为证据；博客 / 公众号只作线索，不作证据。
 
 工具允许时可并行检索，但所有结果必须合并进同一台账。
