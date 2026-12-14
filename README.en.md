@@ -70,13 +70,14 @@ A quick-scan report ends its TL;DR with suggested deep-dive branches; pick one a
 Before searching it asks you questions in three rounds:
 
 1. **First round** (up to 4 questions):
-   - **Seed papers** (optional): paste titles or links of papers you are reading, or pick 暂无 (none). Seeds are verified first; unverified ones are treated as leads only and never enter the references.
+   - **Seed papers** (optional): paste titles or links of papers you are reading, or pick 暂无 (none). If your initial request already contained paper links, it lists them and asks 就用这些 (use these) or 还有补充 (add more). Seeds are verified first; unverified ones are treated as leads only and never enter the references.
+   - **Reference repos** (optional): paste GitHub links. They are used to extract terms, to locate the repo's paper, and as engineering baseline candidates. Verified against README / LICENSE the same way; an unreachable repo is marked unverified.
    - **Method / paradigm preference** (multi-select): 专用模型 (task-specific models) / 通用底座 (foundation models) / 生成式模型 (generative models) / 不限（都看） (no preference). Preferences only change ranking; required surveys and a contrasting route are never dropped.
    - If needed, other dimensions that affect the choice: task form, hardware, data, deployment.
-2. **Keyword confirmation** (always asked, cannot be skipped): it first searches for a survey from the last 2–3 years to expand the terms, then shows the search term list; choose 全部确认 (confirm all), 增删 (add / remove), or 重新生成 (regenerate).
-3. **Final additions**: asked once, separately, after keyword confirmation. State hard constraints such as license, CPU / latency, or data here; otherwise pick 暂无补充 (nothing to add).
+2. **Keyword confirmation** (always asked, cannot be skipped): it first looks for surveys following seeds → repos → your own core terms (an older paper is followed forward through the works that cite it, then the full term list is checked once more), and shows the search term list; choose 全部确认 (confirm all), 增删 (add / remove), or 重新生成 (regenerate).
+3. **State summary**: asked once, separately, after keyword confirmation. It prints the full state of the run — scope, depth, verification levels of seeds and repos, preferences, the complete term list, default assumptions, identified hard constraints, and the output directory — then you either confirm and it starts searching, or you add notes in the input box. Adding or removing terms applies directly; changing the sub-field triggers one more keyword confirmation.
 
-If you just want a quick look, leave seeds and preferences empty; keywords still need confirming, and other dimensions fall back to default assumptions that are stated prominently in the report header.
+If you just want a quick look, leave seeds, repos and preferences empty; keywords still need confirming, and other dimensions fall back to default assumptions that are stated prominently in the report header.
 
 ## Output
 
@@ -101,7 +102,7 @@ The output root is the first directory that is writable with ≥1GB free, in thi
 
 ## Reading the report
 
-- **Header**: scope, depth, seed papers, method preference, your additions, and default assumptions. Without constraints from you, conclusions rest on those assumptions.
+- **Header**: scope, depth, seed papers, reference repos, method preference, your additions, and default assumptions. Without constraints from you, conclusions rest on those assumptions.
 - **Source tags**:
 
   | Tag | Meaning |
